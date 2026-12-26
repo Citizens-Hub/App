@@ -200,6 +200,25 @@ function extractInsuranceType(value: string) {
   return "Other" as const;
 }
 
+function resolveBuybackDetailUrl(href: string | null | undefined) {
+  if (!href?.trim()) {
+    return null;
+  }
+
+  const origin = "https://robertsspaceindustries.com";
+  try {
+    const url = new URL(href, origin);
+    if (url.origin !== origin) {
+      return null;
+    }
+
+    url.pathname = url.pathname.replace(/^(?:\/en)*\/pledge\/buyback\//, "/en/pledge/buyback/");
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 function getBuybackCategory(name: string) {
   return normalizeWhitespace(name.split(" - ")[0]);
 }
@@ -866,7 +885,7 @@ export default function Crawler({ ships }: { ships: Ship[] }) {
       message: {
         type: "httpRequest",
         request: {
-          url: new URL(buybackItem.detailUrl, "https://robertsspaceindustries.com").toString(),
+          url: buybackItem.detailUrl,
           responseType: "text",
           method: "get",
           data: null,
@@ -940,10 +959,10 @@ export default function Crawler({ ships }: { ships: Ship[] }) {
         return;
       }
 
-      const detailUrl = "/en" + buybackAction?.getAttribute("href");
+      const detailUrl = resolveBuybackDetailUrl(buybackAction?.getAttribute("href"));
 
       if (!detailUrl) {
-        console.warn("missing buyback detail url", name, li);
+        console.warn("missing or invalid buyback detail url", name, li);
         return;
       }
 
